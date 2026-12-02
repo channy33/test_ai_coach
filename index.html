@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 독서 코치</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --surface: #ffffff;
+    --ink: #1f2a24;
+    --muted: #6b746e;
+    --line: #e4e0d6;
+    --brand: #2f6b4f;
+    --brand-soft: #e3efe8;
+    --accent: #c8873a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Noto Sans KR", system-ui, sans-serif; line-height: 1.6;
+  }
+  header {
+    background: var(--brand); color: #fff; padding: 20px 16px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 0; }
+  .logo { font-family: "Noto Serif KR", serif; font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .logo small { font-family: "Noto Sans KR"; font-weight: 400; font-size: 13px; opacity: .8; margin-left: 8px; }
+  nav button {
+    background: transparent; border: 1px solid rgba(255,255,255,.35); color: #fff;
+    padding: 6px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px; margin-left: 6px;
+  }
+  nav button.active { background: #fff; color: var(--brand); border-color: #fff; }
+  main { padding: 28px 0 60px; }
+  section.view { display: none; }
+  section.view.active { display: block; }
+  h1, h2 { font-family: "Noto Serif KR", serif; letter-spacing: -0.5px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 0 0 14px; }
+  .lead { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .grid { display: grid; gap: 16px; }
+  .grid-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .grid-books { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  label.q { display: block; font-weight: 700; margin: 18px 0 8px; }
+  label.q:first-child { margin-top: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip input { display: none; }
+  .chip span {
+    display: inline-block; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line);
+    background: #fff; cursor: pointer; font-size: 14px; transition: .15s;
+  }
+  .chip input:checked + span { background: var(--brand); color: #fff; border-color: var(--brand); }
+  select, input[type=text], input[type=number], textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; color: var(--ink);
+  }
+  .btn {
+    display: inline-block; background: var(--brand); color: #fff; border: 0; padding: 12px 22px;
+    border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn.ghost { background: var(--brand-soft); color: var(--brand); }
+  .btn.sm { padding: 7px 14px; font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+  .book { display: flex; flex-direction: column; gap: 8px; }
+  .cover {
+    height: 150px; border-radius: 10px; display: flex; align-items: flex-end; padding: 14px; color: #fff;
+    font-family: "Noto Serif KR", serif; font-weight: 700; font-size: 18px; line-height: 1.3;
+  }
+  .book .meta { color: var(--muted); font-size: 13px; }
+  .reason { font-size: 14px; background: var(--brand-soft); border-radius: 8px; padding: 8px 10px; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 6px; background: #f1ece1; color: #7a5a2c; margin-right: 4px; }
+  .plan-week { border-left: 3px solid var(--brand); padding: 4px 0 4px 14px; margin-bottom: 14px; }
+  .plan-week b { color: var(--brand); }
+  .progress { height: 10px; background: #ece8de; border-radius: 999px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+  .stat { font-size: 30px; font-weight: 700; color: var(--brand); }
+  .chat { display: flex; flex-direction: column; height: 460px; }
+  .msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 10px; }
+  .msg { max-width: 82%; padding: 10px 14px; border-radius: 14px; font-size: 15px; white-space: pre-line; }
+  .msg.ai { background: var(--brand-soft); align-self: flex-start; border-bottom-left-radius: 4px; }
+  .msg.me { background: var(--brand); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+  .chat form { display: flex; gap: 8px; }
+  .suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .suggest button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .log-item { border-bottom: 1px solid var(--line); padding: 12px 0; }
+  .log-item:last-child { border-bottom: 0; }
+  .log-item .date { color: var(--muted); font-size: 13px; }
+  .empty { color: var(--muted); font-size: 14px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px 16px 40px; }
+  @media (max-width: 600px) {
+    nav { width: 100%; display: flex; overflow-x: auto; }
+    nav button { margin: 0 6px 0 0; white-space: nowrap; }
+    h1 { font-size: 23px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="logo">AI 독서 코치<small>샘플 프로토타입</small></div>
+    <nav>
+      <button data-view="onboard" class="active">진단</button>
+      <button data-view="recommend">추천 도서</button>
+      <button data-view="plan">독서 플랜</button>
+      <button data-view="coach">AI 코치</button>
+      <button data-view="log">독서 기록</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 1. 진단 -->
+  <section class="view active" id="onboard">
+    <h1>나만의 독서 코칭을 시작해 볼까요?</h1>
+    <p class="lead">몇 가지 질문에 답하면 AI 코치가 맞춤 도서와 4주 독서 플랜을 만들어 드려요.</p>
+    <div class="card">
+      <form id="profileForm">
+        <label class="q">1. 이름(닉네임)</label>
+        <input type="text" name="name" placeholder="예: 책벌레" required>
+
+        <label class="q">2. 관심 있는 분야를 골라 주세요 (복수 선택)</label>
+        <div class="chips" id="genreChips"></div>
+
+        <label class="q">3. 독서 목적은 무엇인가요?</label>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="goal" value="성장" checked><span>자기계발·성장</span></label>
+          <label class="chip"><input type="radio" name="goal" value="교양"><span>교양·지식</span></label>
+          <label class="chip"><input type="radio" name="goal" value="휴식"><span>휴식·힐링</span></label>
+          <label class="chip"><input type="radio" name="goal" value="습관"><span>독서 습관 만들기</span></label>
+        </div>
+
+        <label class="q">4. 최근 1년간 몇 권 읽으셨나요?</label>
+        <select name="level">
+          <option value="beginner">0~3권 (입문)</option>
+          <option value="middle" selected>4~12권 (보통)</option>
+          <option value="advanced">13권 이상 (다독가)</option>
+        </select>
+
+        <label class="q">5. 하루에 독서할 수 있는 시간</label>
+        <select name="minutes">
+          <option value="10">10분</option>
+          <option value="20" selected>20분</option>
+          <option value="30">30분</option>
+          <option value="60">1시간 이상</option>
+        </select>
+
+        <div style="margin-top:24px"><button class="btn" type="submit">AI 코칭 받기</button></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 2. 추천 -->
+  <section class="view" id="recommend">
+    <h1 id="recTitle">맞춤 추천 도서</h1>
+    <p class="lead" id="recLead">진단을 먼저 완료해 주세요.</p>
+    <div class="grid grid-books" id="bookGrid"></div>
+  </section>
+
+  <!-- 3. 플랜 -->
+  <section class="view" id="plan">
+    <h1>4주 독서 플랜</h1>
+    <p class="lead" id="planLead">추천 도서에서 책을 선택하면 플랜이 만들어져요.</p>
+    <div class="grid grid-2">
+      <div class="card" id="planBox"><p class="empty">아직 선택한 책이 없어요.</p></div>
+      <div class="card">
+        <h2>진행 현황</h2>
+        <div class="stat" id="pctText">0%</div>
+        <div class="progress"><div id="pctBar"></div></div>
+        <p class="lead" style="margin-top:10px" id="pageText">0 / 0 쪽</p>
+        <label class="q">오늘 읽은 쪽수 기록</label>
+        <div style="display:flex; gap:8px">
+          <input type="number" id="pagesInput" min="1" placeholder="예: 25">
+          <button class="btn sm" id="addPages">기록</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. AI 코치 -->
+  <section class="view" id="coach">
+    <h1>AI 독서 코치와 대화하기</h1>
+    <p class="lead">읽은 내용, 고민, 감상을 자유롭게 이야기해 보세요. (샘플: 규칙 기반 응답)</p>
+    <div class="card chat">
+      <div class="msgs" id="msgs"></div>
+      <div class="suggest" id="suggest"></div>
+      <form id="chatForm">
+        <input type="text" id="chatInput" placeholder="메시지를 입력하세요" autocomplete="off">
+        <button class="btn sm" type="submit">보내기</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- 5. 기록 -->
+  <section class="view" id="log">
+    <h1>독서 기록</h1>
+    <p class="lead">한 줄 감상을 남기면 AI 코치가 피드백을 드려요.</p>
+    <div class="grid grid-2">
+      <div class="card">
+        <h2>새 기록</h2>
+        <form id="logForm">
+          <label class="q">책</label>
+          <select id="logBook"></select>
+          <label class="q">인상 깊은 문장이나 생각</label>
+          <textarea id="logText" rows="4" placeholder="오늘 읽은 부분에서 기억에 남는 내용을 적어 보세요." required></textarea>
+          <div style="margin-top:14px"><button class="btn" type="submit">저장</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>나의 기록</h2>
+        <div id="logList"><p class="empty">아직 기록이 없어요.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>본 화면은 기획 검토용 샘플이며, 도서 데이터와 AI 응답은 예시입니다.</footer>
+
+<script>
+const GENRES = ["소설", "자기계발", "인문", "과학", "경제·경영", "에세이"];
+const BOOKS = [
+  { title: "아몬드", author: "손원평", genre: "소설", pages: 264, level: "beginner", goals: ["휴식", "습관"], color: "#5b7d8a", why: "짧은 호흡의 문장이라 독서 습관을 다시 들이기에 좋아요." },
+  { title: "불편한 편의점", author: "김호연", genre: "소설", pages: 268, level: "beginner", goals: ["휴식"], color: "#7a8f5a", why: "따뜻한 이야기로 부담 없이 완독할 수 있어요." },
+  { title: "데미안", author: "헤르만 헤세", genre: "소설", pages: 232, level: "middle", goals: ["교양", "성장"], color: "#3d4a63", why: "자아를 찾아가는 고전으로 깊이 있는 대화 거리가 많아요." },
+  { title: "아주 작은 습관의 힘", author: "제임스 클리어", genre: "자기계발", pages: 360, level: "beginner", goals: ["성장", "습관"], color: "#c8873a", why: "독서 습관 자체를 설계하는 데 바로 써먹을 수 있어요." },
+  { title: "그릿", author: "앤절라 더크워스", genre: "자기계발", pages: 416, level: "middle", goals: ["성장"], color: "#a0563b", why: "끝까지 해내는 힘을 다뤄 성장 목표와 잘 맞아요." },
+  { title: "사피엔스", author: "유발 하라리", genre: "인문", pages: 636, level: "advanced", goals: ["교양"], color: "#6b5a43", why: "인류사를 큰 그림으로 조망해 교양의 뼈대를 세워 줘요." },
+  { title: "정의란 무엇인가", author: "마이클 샌델", genre: "인문", pages: 443, level: "middle", goals: ["교양"], color: "#4f5d4a", why: "질문을 던지며 읽기 좋아 코치와 토론하기에 적합해요." },
+  { title: "코스모스", author: "칼 세이건", genre: "과학", pages: 719, level: "advanced", goals: ["교양"], color: "#1f2f4d", why: "과학적 사고와 경이로움을 함께 느낄 수 있는 명저예요." },
+  { title: "이기적 유전자", author: "리처드 도킨스", genre: "과학", pages: 632, level: "advanced", goals: ["교양"], color: "#3f6b5f", why: "생명을 보는 관점을 바꿔 주는 과학 교양서예요." },
+  { title: "돈의 심리학", author: "모건 하우절", genre: "경제·경영", pages: 296, level: "beginner", goals: ["성장", "교양"], color: "#2f6b4f", why: "짧은 챕터 구성이라 하루 20분 독서에 딱 맞아요." },
+  { title: "부의 인문학", author: "브라운스톤", genre: "경제·경영", pages: 348, level: "middle", goals: ["교양", "성장"], color: "#8a6a3d", why: "경제를 인문학적으로 풀어 이해의 폭을 넓혀 줘요." },
+  { title: "언어의 온도", author: "이기주", genre: "에세이", pages: 312, level: "beginner", goals: ["휴식", "습관"], color: "#b27a8a", why: "한 꼭지씩 끊어 읽기 좋아 바쁜 날에도 이어 갈 수 있어요." },
+];
+
+const state = load() || { profile: null, current: null, read: 0, logs: [] };
+function load() { try { return JSON.parse(localStorage.getItem("aiReadingCoach")); } catch (e) { return null; } }
+function save() { try { localStorage.setItem("aiReadingCoach", JSON.stringify(state)); } catch (e) {} }
+
+// 탭 전환
+const navBtns = document.querySelectorAll("nav button");
+function show(id) {
+  navBtns.forEach(b => b.classList.toggle("active", b.dataset.view === id));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === id));
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+navBtns.forEach(b => b.addEventListener("click", () => show(b.dataset.view)));
+
+// 장르 칩
+document.getElementById("genreChips").innerHTML = GENRES.map((g, i) =>
+  `<label class="chip"><input type="checkbox" name="genre" value="${g}" ${i < 2 ? "checked" : ""}><span>${g}</span></label>`).join("");
+
+// 진단 제출
+document.getElementById("profileForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  state.profile = {
+    name: f.get("name").trim() || "독자",
+    genres: f.getAll("genre"),
+    goal: f.get("goal"),
+    level: f.get("level"),
+    minutes: Number(f.get("minutes")),
+  };
+  if (!state.profile.genres.length) state.profile.genres = GENRES.slice();
+  save(); renderRecommend(); show("recommend");
+});
+
+// 추천 점수: 장르 일치 + 목적 일치 + 난이도 근접
+function score(b, p) {
+  const lv = { beginner: 0, middle: 1, advanced: 2 };
+  let s = 0;
+  if (p.genres.includes(b.genre)) s += 3;
+  if (b.goals.includes(p.goal)) s += 2;
+  s -= Math.abs(lv[b.level] - lv[p.level]);
+  return s;
+}
+
+function renderRecommend() {
+  const p = state.profile; if (!p) return;
+  document.getElementById("recTitle").textContent = `${p.name}님을 위한 추천 도서`;
+  document.getElementById("recLead").textContent =
+    `관심 분야(${p.genres.join(", ")}), 독서 목적(${p.goal}), 하루 ${p.minutes}분을 기준으로 골랐어요.`;
+  const list = BOOKS.map(b => ({ b, s: score(b, p) })).sort((a, z) => z.s - a.s).slice(0, 6);
+  document.getElementById("bookGrid").innerHTML = list.map(({ b }) => {
+    const days = Math.ceil(b.pages / (p.minutes * 1.2));
+    return `<div class="card book">
+      <div class="cover" style="background:${b.color}">${b.title}</div>
+      <div><b>${b.title}</b><div class="meta">${b.author} · ${b.pages}쪽</div></div>
+      <div><span class="tag">${b.genre}</span><span class="tag">약 ${days}일 완독</span></div>
+      <div class="reason">💡 ${b.why}</div>
+      <button class="btn sm ghost" data-pick="${b.title}">이 책으로 플랜 만들기</button>
+    </div>`;
+  }).join("");
+  document.querySelectorAll("[data-pick]").forEach(btn => btn.addEventListener("click", () => {
+    state.current = btn.dataset.pick; state.read = 0; save();
+    renderPlan(); renderLogBooks(); show("plan");
+    coachSay(`좋아요! 「${state.current}」로 4주 플랜을 만들었어요. 첫 주는 부담 없이 시작해 봐요 📖`);
+  }));
+}
+
+function currentBook() { return BOOKS.find(b => b.title === state.current); }
+
+function renderPlan() {
+  const b = currentBook(), p = state.profile;
+  if (!b || !p) return;
+  const perWeek = Math.ceil(b.pages / 4);
+  const perDay = Math.ceil(perWeek / 6);
+  const tips = [
+    "책의 목차와 서문을 먼저 훑으며 전체 지도를 그려요.",
+    "인상 깊은 문장을 하루 한 개씩 기록해요.",
+    "읽은 내용을 AI 코치에게 세 문장으로 요약해 보세요.",
+    "마지막 주에는 나의 삶과 연결되는 한 가지를 정리해요.",
+  ];
+  document.getElementById("planLead").textContent =
+    `「${b.title}」 ${b.pages}쪽 · 주 6일, 하루 약 ${perDay}쪽(${p.minutes}분)씩 읽어요.`;
+  document.getElementById("planBox").innerHTML = "<h2>주차별 목표</h2>" + tips.map((t, i) => {
+    const from = i * perWeek + 1, to = Math.min((i + 1) * perWeek, b.pages);
+    return `<div class="plan-week"><b>${i + 1}주차</b> · ${from}~${to}쪽<br><span class="meta">${t}</span></div>`;
+  }).join("");
+  renderProgress();
+}
+
+function renderProgress() {
+  const b = currentBook(); if (!b) return;
+  const pct = Math.min(100, Math.round(state.read / b.pages * 100));
+  document.getElementById("pctText").textContent = pct + "%";
+  document.getElementById("pctBar").style.width = pct + "%";
+  document.getElementById("pageText").textContent = `${state.read} / ${b.pages} 쪽`;
+}
+
+document.getElementById("addPages").addEventListener("click", () => {
+  const b = currentBook(); const input = document.getElementById("pagesInput");
+  const n = Number(input.value);
+  if (!b) { alert("먼저 추천 도서에서 책을 선택해 주세요."); return; }
+  if (!n || n < 1) return;
+  state.read = Math.min(b.pages, state.read + n); input.value = ""; save(); renderProgress();
+  const pct = Math.round(state.read / b.pages * 100);
+  if (pct >= 100) coachSay(`🎉 「${b.title}」 완독을 축하해요! 독서 기록에 마지막 감상을 남겨 볼까요?`);
+  else if (pct >= 50) coachSay(`벌써 ${pct}%! 반환점을 넘었어요. 지금까지 가장 인상 깊은 장면은 무엇이었나요?`);
+  else coachSay(`오늘 ${n}쪽 읽으셨네요 👏 꾸준함이 최고의 독서 전략이에요.`);
+});
+
+// AI 코치 (샘플: 키워드 규칙 기반)
+const msgs = document.getElementById("msgs");
+function addMsg(text, who) {
+  const d = document.createElement("div"); d.className = "msg " + who; d.textContent = text;
+  msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+}
+function coachSay(t) { addMsg(t, "ai"); }
+
+function reply(text) {
+  const b = currentBook(); const name = state.profile ? state.profile.name : "독자";
+  const t = text.replace(/\s/g, "");
+  if (/어려|이해가안|모르겠/.test(t)) return "어려운 부분은 잠시 표시만 해 두고 넘어가도 괜찮아요.\n다 읽은 뒤 다시 보면 앞뒤 맥락 덕분에 훨씬 쉽게 이해되는 경우가 많아요. 어떤 부분이 막혔는지 알려 주시면 함께 풀어 볼게요.";
+  if (/시간|바빠|못읽|밀렸/.test(t)) return `${name}님, 바쁜 날엔 '딱 2쪽'만 목표로 해 보세요.\n습관은 양보다 연속성이 중요해요. 출퇴근길이나 잠들기 전 10분을 고정 독서 시간으로 정해 보는 건 어떨까요?`;
+  if (/지루|재미없|흥미/.test(t)) return "흥미가 떨어질 땐 읽는 방식을 바꿔 보세요.\n① 소리 내어 한 단락 읽기 ② 마음에 드는 장부터 읽기 ③ 다른 사람의 서평 먼저 보기. 그래도 맞지 않으면 책을 바꾸는 것도 좋은 선택이에요!";
+  if (/요약|정리/.test(t)) return "요약은 이렇게 해 보세요.\n1) 이 장의 핵심 주장 한 문장\n2) 그 근거나 사례 하나\n3) 내 생각 한 줄\n작성해서 보내 주시면 피드백 드릴게요.";
+  if (/추천|다음책|다른책/.test(t)) { show("recommend"); return "추천 도서 탭에서 진단 결과에 맞는 책을 다시 보여 드렸어요. 마음에 드는 책을 골라 보세요!"; }
+  if (/질문|토론/.test(t)) return b ? `「${b.title}」로 생각해 볼 질문이에요.\n• 주인공(또는 저자)의 선택에 동의하나요? 왜 그런가요?\n• 이 책이 지금의 나에게 건네는 메시지는 무엇일까요?` : "먼저 책을 선택하면 그 책에 맞는 토론 질문을 드릴게요.";
+  if (text.length > 40) return "깊이 있는 생각을 나눠 주셔서 고마워요 🙂\n방금 적어 주신 내용은 '독서 기록'에 남겨 두면 나중에 다시 읽을 때 큰 자산이 돼요. 이 생각을 실제 생활에서 어떻게 적용해 볼 수 있을까요?";
+  return b ? `「${b.title}」 읽기는 어떠세요? 현재 ${Math.round(state.read / b.pages * 100)}% 진행 중이에요.\n궁금한 점, 어려운 점, 감상 무엇이든 이야기해 주세요.` : "무엇이든 편하게 물어보세요. 독서 습관, 책 선택, 요약 방법 등 함께 고민해 드릴게요.";
+}
+
+document.getElementById("suggest").innerHTML = ["읽을 시간이 없어요", "내용이 어려워요", "요약하는 법", "토론 질문 주세요", "다음 책 추천"]
+  .map(s => `<button type="button">${s}</button>`).join("");
+document.querySelectorAll("#suggest button").forEach(b => b.addEventListener("click", () => send(b.textContent)));
+document.getElementById("chatForm").addEventListener("submit", e => {
+  e.preventDefault(); const i = document.getElementById("chatInput");
+  if (i.value.trim()) { send(i.value.trim()); i.value = ""; }
+});
+function send(text) { addMsg(text, "me"); setTimeout(() => coachSay(reply(text)), 400); }
+
+// 독서 기록
+function renderLogBooks() {
+  const sel = document.getElementById("logBook");
+  const titles = state.current ? [state.current, ...BOOKS.map(b => b.title).filter(t => t !== state.current)] : BOOKS.map(b => b.title);
+  sel.innerHTML = titles.map(t => `<option>${t}</option>`).join("");
+}
+function renderLogs() {
+  const el = document.getElementById("logList");
+  if (!state.logs.length) { el.innerHTML = '<p class="empty">아직 기록이 없어요.</p>'; return; }
+  el.innerHTML = state.logs.slice().reverse().map(l =>
+    `<div class="log-item"><div class="date">${l.date} · 「${l.book}」</div><div>${escapeHtml(l.text)}</div>
+     <div class="reason" style="margin-top:6px">🤖 ${l.feedback}</div></div>`).join("");
+}
+function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function feedbackFor(text) {
+  if (text.length < 20) return "짧고 강렬한 기록이네요! 다음엔 '왜' 그 문장이 와닿았는지 한 줄 더 덧붙여 보세요.";
+  if (/나|내|저|제/.test(text)) return "책의 내용을 자신의 경험과 연결한 점이 훌륭해요. 이런 연결이 오래 기억에 남는 독서를 만들어요.";
+  return "핵심을 잘 짚었어요. 이 내용에 대한 나의 동의·반대 의견을 덧붙이면 더 깊은 기록이 될 거예요.";
+}
+document.getElementById("logForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const text = document.getElementById("logText").value.trim(); if (!text) return;
+  const d = new Date();
+  state.logs.push({ book: document.getElementById("logBook").value, text, feedback: feedbackFor(text),
+    date: `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}` });
+  document.getElementById("logText").value = ""; save(); renderLogs();
+});
+
+// 초기화
+coachSay("안녕하세요! 저는 AI 독서 코치예요 📚\n진단을 마치면 맞춤 책과 플랜을 함께 만들어 드릴게요.");
+renderLogBooks(); renderLogs();
+if (state.profile) {
+  const form = document.getElementById("profileForm");
+  form.elements.name.value = state.profile.name;
+  renderRecommend();
+}
+if (state.current) renderPlan();
+</script>
+</body>
+</html>
